@@ -3194,6 +3194,23 @@ const rules = [
           const ls = /android:letterSpacing\s*=\s*["'](\d+(?:\.\d+)?)["']/.exec(block);
           if (ls && +ls[1] >= 0.05) hits.push(m.index);
         }
+        // Android text appearances can set both properties as <item>s in values styles.
+        // Pair only within one <style>, and report the textAllCaps item itself.
+        for (const style of matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)) {
+          const bodyOffset = style.index + style[0].indexOf(">") + 1;
+          const capsItems = [];
+          let hasLetterSpacing = false;
+          const itemPattern = /<item\b(?=[^>]*\bname\s*=\s*["']([^"']+)["'])[^>]*>\s*([^<]*?)\s*<\/item\s*>/gi;
+          for (const item of matches(itemPattern, style[1])) {
+            const name = item[1];
+            const value = item[2].trim();
+            if ((name === "android:textAllCaps" || name === "textAllCaps") && value === "true") {
+              capsItems.push(item.index);
+            }
+            if (name === "android:letterSpacing" && Number(value) >= 0.05) hasLetterSpacing = true;
+          }
+          if (hasLetterSpacing) for (const index of capsItems) hits.push(bodyOffset + index);
+        }
       }
       return hits;
     },

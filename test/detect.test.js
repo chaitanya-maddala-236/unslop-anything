@@ -4484,6 +4484,39 @@ Text("FAQ")`,
   );
 });
 
+test("tracked-caps-label pairs Android style items within the same style (issue #553)", () => {
+  const xml = [
+    "<resources>",
+    '  <style name="AndroidEyebrow">',
+    '    <item name="android:textAllCaps">true</item>',
+    '    <item name="android:letterSpacing">0.05</item>',
+    "  </style>",
+    '  <style name="CompatEyebrow">',
+    '    <item name="textAllCaps">true</item>',
+    '    <item name="android:letterSpacing">0.1</item>',
+    "  </style>",
+    '  <style name="SplitCaps">',
+    '    <item name="android:textAllCaps">true</item>',
+    "  </style>",
+    '  <style name="SplitSpacing">',
+    '    <item name="android:letterSpacing">0.2</item>',
+    "  </style>",
+    '  <style name="TooTight">',
+    '    <item name="android:textAllCaps">true</item>',
+    '    <item name="android:letterSpacing">0.01</item>',
+    "  </style>",
+    '  <style name="NotCaps">',
+    '    <item name="android:textAllCaps">false</item>',
+    '    <item name="android:letterSpacing">0.2</item>',
+    "  </style>",
+    "</resources>",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(xml, "styles.xml").filter((f) => f.rule === "tracked-caps-label").map((f) => f.line),
+    [3, 7],
+  );
+});
+
 test("tracked-caps-label catches Flutter tracked uppercase labels", () => {
   const flagged = scanSource(
     `Widget label() => Text('OVERVIEW', style: TextStyle(fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w600));
