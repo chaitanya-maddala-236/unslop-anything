@@ -3219,13 +3219,18 @@ const rules = [
         }
         // Android text appearances can set both properties as <item>s in values styles.
         // Pair only within one <style>, and report the textAllCaps item itself.
-        for (const style of matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)) {
-          const bodyOffset = style.index + style[0].indexOf(">") + 1;
+        const styleOpen = /<style\b[^<>]*>/gi;
+        const styleEnd = /<\/style\s*>/gi;
+        for (let style; (style = styleOpen.exec(code)); ) {
+          const bodyOffset = style.index + style[0].length;
+          styleEnd.lastIndex = bodyOffset;
+          const end = styleEnd.exec(code);
+          if (!end) break;
+          styleOpen.lastIndex = styleEnd.lastIndex;
           const capsItems = [];
           let hasLetterSpacing = false;
-          const itemPattern = /<item\b(?=[^>]*\bname\s*=\s*["']([^"']+)["'])[^>]*>([^<]*)<\/item\s*>/gi;
-          for (const item of matches(itemPattern, style[1])) {
-            const name = item[1];
+          for (const item of matches(/<item\b([^<>]*)>([^<]*)<\/item\s*>/i, code.slice(bodyOffset, end.index))) {
+            const name = /\bname\s*=\s*["']([^"']+)["']/.exec(item[1])?.[1];
             const value = item[2].trim();
             if ((name === "android:textAllCaps" || name === "textAllCaps") && value === "true") {
               capsItems.push(item.index);
