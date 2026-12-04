@@ -4162,6 +4162,44 @@ test("sparkle-icon flags Bootstrap Icons' BsStars and bi-stars, not the single r
   assert.deepStrictEqual(sparkleLines('<i className="kbi-stars" />\n'), []);
 });
 
+test("sparkle-icon catches Phosphor Vue and web names (issue #664)", () => {
+  const sparkleLines = (src, file) => [...new Set(
+    scanSource(src, file, { kind: "web" })
+      .filter((finding) => finding.rule === "sparkle-icon")
+      .map((finding) => finding.line),
+  )];
+
+  const vue = [
+    "<script setup>",
+    'import { PhSparkle } from "@phosphor-icons/vue";',
+    "</script>",
+    "<template>",
+    '  <PhSparkle :size="20" weight="fill" />',
+    "  <ph-sparkle />",
+    '  <i class="ph ph-sparkle"></i>',
+    '  <i class="ph-fill ph-sparkle"></i>',
+    "</template>",
+  ].join("\n");
+  assert.deepStrictEqual(sparkleLines(vue, "Hero.vue"), [2, 5, 6, 7, 8]);
+
+  const ts = [
+    'import { PhSparkle } from "@phosphor-icons/vue";',
+    "const icon = <PhSparkle />;",
+  ].join("\n");
+  assert.deepStrictEqual(sparkleLines(ts, "Hero.ts"), [1, 2]);
+
+  for (const source of [
+    "<PhStar />",
+    "<PhSparkleBanner />",
+    '<i class="ph ph-sparkle-banner"></i>',
+    '<i class="graph-sparkle"></i>',
+  ]) {
+    assert.deepStrictEqual(sparkleLines(source, "Hero.vue"), [], source);
+  }
+
+  assert.deepStrictEqual(sparkleLines("<Sparkle />\n<PiSparkle />", "Hero.tsx"), [1, 2]);
+});
+
 test("sparkle-icon flags Fluent UI's SparkleRegular, SparkleFilled and their sized names (issue #324)", () => {
   const sparkleLines = (src, file = "Ask.tsx") => [...new Set(scanSource(src, file).filter((f) => f.rule === "sparkle-icon").map((f) => f.line))];
   // Issue #324 repro:
