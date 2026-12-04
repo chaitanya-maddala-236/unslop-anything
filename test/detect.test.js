@@ -4182,6 +4182,10 @@ test("sparkle-icon catches Phosphor Vue and web names (issue #664)", () => {
   ].join("\n");
   assert.deepStrictEqual(sparkleLines(vue, "Hero.vue"), [2, 5, 6, 7, 8]);
 
+  for (const weight of ["ph", "ph-fill", "ph-bold", "ph-duotone", "ph-light", "ph-thin"]) {
+    assert.deepStrictEqual(sparkleLines(`<i class="${weight} ph-sparkle"></i>`, "index.html"), [1], weight);
+  }
+
   const ts = [
     'import { PhSparkle } from "@phosphor-icons/vue";',
     "const icon = <PhSparkle />;",
@@ -4191,13 +4195,19 @@ test("sparkle-icon catches Phosphor Vue and web names (issue #664)", () => {
   for (const source of [
     "<PhStar />",
     "<PhSparkleBanner />",
+    "<ph-sparkle-banner />",
     '<i class="ph ph-sparkle-banner"></i>',
     '<i class="graph-sparkle"></i>',
+    "<p>PhSparkle is unavailable</p>",
+    '<div title="ph-sparkle"></div>',
+    '<div class="ph-sparkle"></div>',
+    '<div title="class=\'ph ph-sparkle\'"></div>',
   ]) {
     assert.deepStrictEqual(sparkleLines(source, "Hero.vue"), [], source);
   }
 
   assert.deepStrictEqual(sparkleLines("<Sparkle />\n<PiSparkle />", "Hero.tsx"), [1, 2]);
+  assert.deepStrictEqual(sparkleLines("<ph-sparkle />", "Hero.tsx"), [1]);
 });
 
 test("sparkle-icon flags Fluent UI's SparkleRegular, SparkleFilled and their sized names (issue #324)", () => {

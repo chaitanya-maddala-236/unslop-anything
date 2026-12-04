@@ -1311,7 +1311,7 @@ function isSkeletonPulse(code, m, file) {
 // characters read. Tags that closed before the string (icons={[<I />, <I />]}) do not overlap, so
 // together they fit in the window and cannot use the budget up; only overlapping or unclosed
 // candidates can, and the budget keeps a file full of class strings linear.
-function ownerTag(code, index) {
+function ownerTagInfo(code, index) {
   const start = Math.max(0, index - 1000);
   const win = code.slice(start, index + 1000);
   const at = index - start;
@@ -1329,11 +1329,15 @@ function ownerTag(code, index) {
         if (/(?:^|\s)(?:data-slot|className|class)\s*=\s*\{$/.test(win.slice(Math.max(open, s - 40), s))) continue;
         own = own.slice(0, s - open) + " ".repeat(e - s) + own.slice(e - open);
       }
-      return own;
+      return { tag: own, start: start + open };
     }
     budget -= (end === -1 ? win.length : end) - open;
   }
   return null;
+}
+
+function ownerTag(code, index) {
+  return ownerTagInfo(code, index)?.tag ?? null;
 }
 
 // A function that says whether an index sits inside a table header element: the nearest <thead>
@@ -2621,10 +2625,42 @@ const rules = [
       const ionicons = /(?<![\w:-])(\[(?:name|icon)\]|(?:name|icon))(?![\w:-])\s*=\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\{[^{}]*\})/;
       const ioniconsImport = /\bimport\s*\{([^}]*)\}\s*from\s*["']ionicons\/icons["']/;
       // Phosphor prefixes Vue components with Ph and uses ph-sparkle for its web font (#664).
-      const phosphor = /\bPhSparkle\b|(?<![\w-])ph-sparkle(?![\w-])/;
+      const phosphorVueImport = /\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']@phosphor-icons\/vue["']/;
+      const phosphorWebClass = /(?<![\w-])ph-sparkle(?![\w-])/;
+      const phosphorWeights = new Set(["ph", "ph-fill", "ph-bold", "ph-duotone", "ph-light", "ph-thin"]);
       const re = /\bauto_awesome\b|\bAutoAwesome(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bSparkles\b|\bSparklesIcon\b|\bSparkle\b|\bSparkleIcon\b|\bSparkles?FillIcon\b|\bSparks(?:Solid)?\b|\bIconSparkles\b|\bWandSparkles\b|\bWandSparklesIcon\b|✨|\b(?:Hi(?:Outline|Mini)?|Lu|Tb|Pi|Bs|Io|Ri)Sparkles?(?:Fill|Line|Outline|Sharp|Bold|Duotone|Light|Thin)?\b|\bRiSparkling(?:2)?(?:Fill|Line)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoAwesome\b|\bfa(?:WandMagic)?Sparkles\b|(?<![\w-])fa-(?:wand-magic-)?sparkles(?![\w-])|(?<![\w-])ri-sparkling(?:-2)?-(?:line|fill)(?![\w-])|\bBsStars\b|(?<![\w-])bi-stars(?![\w-])|\bSparkle(?:\d{2})?(?:Regular|Filled)\b|\bWand2(?:Icon)?\b|\bStarsIcon\b|\bLucideStars\b|\bAutoFix(?:High|Normal|Off)(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoFix(?:High|Normal|Off)\b|(?<!\b(?:const|let|var|final)\s+)\bauto_fix_(?:high|normal|off)\b(?!\??\s*(?::|=(?!=)))/;
       const hits = [...matches(re, code)].map((m) => m.index);
-      for (const m of matches(phosphor, code)) hits.push(m.index);
+      for (const m of matches(/<(?:PhSparkle|ph-sparkle)(?=[\s/>])/, code)) hits.push(m.index);
+      for (const m of matches(phosphorVueImport, code)) {
+        let offset = m[0].indexOf("{") + 1;
+        for (const specifier of m[1].split(",")) {
+          if (/^\s*(?:type\s+)?PhSparkle(?:\s+as\s+[\w$]+)?\s*$/.test(specifier)) {
+            hits.push(m.index + offset + specifier.search(/\S/));
+          }
+          offset += specifier.length + 1;
+        }
+      }
+      for (const m of matches(phosphorWebClass, code)) {
+        const owner = ownerTagInfo(code, m.index);
+        if (!owner) continue;
+        const tagNameLength = /^<[A-Za-z][\w.:-]*/.exec(owner.tag)?.[0].length;
+        if (tagNameLength === undefined) continue;
+        const attributes = owner.tag.slice(tagNameLength);
+        const classAttribute = /(?:^|\s)(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(["'`])([^"'`]*)\3\s*\}|([^\s/>]+))/g;
+        for (const attribute of attributes.matchAll(classAttribute)) {
+          if (!isOwnTagAttribute(code, owner.start + 1, owner.start + tagNameLength + attribute.index)) continue;
+          const value = attribute[1] ?? attribute[2] ?? attribute[4] ?? attribute[5];
+          if (value === undefined) continue;
+          const valueStart = owner.start + tagNameLength + attribute.index + attribute[0].indexOf(value);
+          const targetOffset = m.index - valueStart;
+          const tokens = [...value.matchAll(/\S+/g)];
+          const sparkleIndex = tokens.findIndex((token) => token.index === targetOffset && token[0] === "ph-sparkle");
+          if (sparkleIndex >= 0 && tokens.slice(0, sparkleIndex).some(([name]) => phosphorWeights.has(name))) {
+            hits.push(m.index);
+            break;
+          }
+        }
+      }
       // Lucide's Stars is an alias of Sparkles (#408), but "Stars" is also a plain word and a
       // common rating component. It counts in a Lucide import, and as a <Stars> tag only in a
       // file that imports it from Lucide.
