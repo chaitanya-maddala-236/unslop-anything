@@ -4509,6 +4509,10 @@ test("tracked-caps-label pairs Android style items within the same style (issue 
     '    <item name="android:textAllCaps">false</item>',
     '    <item name="android:letterSpacing">0.2</item>',
     "  </style>",
+    '  <style name="NestedMarkup">',
+    `    <item name="android:textAllCaps">${" ".repeat(2048)}<b>true</b></item>`,
+    '    <item name="android:letterSpacing">0.2</item>',
+    "  </style>",
     "</resources>",
   ].join("\n");
   assert.deepStrictEqual(

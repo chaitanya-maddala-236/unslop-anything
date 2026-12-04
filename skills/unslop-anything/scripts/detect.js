@@ -3200,7 +3200,7 @@ const rules = [
           const bodyOffset = style.index + style[0].indexOf(">") + 1;
           const capsItems = [];
           let hasLetterSpacing = false;
-          const itemPattern = /<item\b(?=[^>]*\bname\s*=\s*["']([^"']+)["'])[^>]*>\s*([^<]*?)\s*<\/item\s*>/gi;
+          const itemPattern = /<item\b(?=[^>]*\bname\s*=\s*["']([^"']+)["'])[^>]*>([^<]*)<\/item\s*>/gi;
           for (const item of matches(itemPattern, style[1])) {
             const name = item[1];
             const value = item[2].trim();
